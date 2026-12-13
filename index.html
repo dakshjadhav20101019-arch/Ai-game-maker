@@ -1,0 +1,209 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jungle Adventure</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      background: #102b1c;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      margin: auto;
+    }
+    .controls {
+      position: fixed;
+      bottom: 15px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-around;
+      pointer-events: none;
+    }
+    button {
+      pointer-events: auto;
+      font-size: 24px;
+      padding: 14px 20px;
+      border: 2px solid white;
+      border-radius: 12px;
+      background: #245c35;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+
+<div class="controls">
+  <button id="left">◀</button>
+  <button id="jump">⬆</button>
+  <button id="right">▶</button>
+</div>
+
+<script>
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  width: 800,
+  height: 450,
+  backgroundColor: "#70bd69",
+  physics: {
+    default: "arcade",
+    arcade: { gravity: { y: 700 }, debug: false }
+  },
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH
+  },
+  scene: { create, update }
+});
+
+let player, platforms, coins, snake, cursors;
+let score = 0;
+let lives = 3;
+let scoreText, livesText;
+let leftDown = false;
+let rightDown = false;
+let jumpDown = false;
+let gameOver = false;
+
+function create() {
+  const scene = this;
+
+  // Jungle background
+  this.add.rectangle(400, 225, 800, 450, 0x70bd69);
+  for (let i = 0; i < 12; i++) {
+    this.add.circle(i * 75, 100 + (i % 3) * 25, 35, 0x176b36);
+  }
+
+  // Ground and platforms
+  platforms = this.physics.add.staticGroup();
+  platforms.create(400, 435, null)
+    .setDisplaySize(800, 30).setVisible(false).refreshBody();
+
+  platforms.create(250, 330, null)
+    .setDisplaySize(150, 20).setVisible(false).refreshBody();
+
+  platforms.create(520, 250, null)
+    .setDisplaySize(150, 20).setVisible(false).refreshBody();
+
+  // Player
+  player = this.physics.add.sprite(100, 350, null);
+  player.setTint(0x2455ff);
+  player.setDisplaySize(32, 48);
+  player.body.setSize(28, 44);
+  player.setCollideWorldBounds(true);
+  this.physics.add.collider(player, platforms);
+
+  // Coins
+  coins = this.physics.add.group();
+  [[220, 285], [300, 285], [500, 205], [570, 205], [700, 390]]
+    .forEach(pos => {
+      const coin = coins.create(pos[0], pos[1], null);
+      coin.setCircle(10);
+      coin.setDisplaySize(20, 20);
+      coin.setTint(0xffd700);
+      coin.body.setAllowGravity(false);
+    });
+
+  this.physics.add.overlap(player, coins, collectCoin, null, this);
+
+  // Snake enemy
+  snake = this.physics.add.sprite(650, 390, null);
+  snake.setTint(0xd83232);
+  snake.setDisplaySize(38, 25);
+  snake.body.setAllowGravity(false);
+  snake.setVelocityX(65);
+  snake.setCollideWorldBounds(true);
+  snake.setBounceX(1);
+
+  this.physics.add.overlap(player, snake, hitSnake, null, this);
+
+  cursors = this.input.keyboard.createCursorKeys();
+  this.keys = this.input.keyboard.addKeys("A,D,W,SPACE,X");
+
+  scoreText = this.add.text(20, 15, "Coins: 0", {
+    fontSize: "22px", color: "#ffffff"
+  });
+  livesText = this.add.text(650, 15, "Lives: 3", {
+    fontSize: "22px", color: "#ffffff"
+  });
+
+  this.add.text(300, 55, "JUNGLE ADVENTURE", {
+    fontSize: "25px", color: "#174522", fontStyle: "bold"
+  });
+
+  this.add.text(20, 410, "Collect coins and avoid the snake!", {
+    fontSize: "15px", color: "#ffffff"
+  });
+
+  // Mobile controls
+  connectButton("left", () => leftDown = true, () => leftDown = false);
+  connectButton("right", () => rightDown = true, () => rightDown = false);
+  connectButton("jump", () => jumpDown = true, () => jumpDown = false);
+}
+
+function connectButton(id, down, up) {
+  const button = document.getElementById(id);
+  button.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    down();
+  });
+  button.addEventListener("pointerup", up);
+  button.addEventListener("pointerleave", up);
+  button.addEventListener("pointercancel", up);
+}
+
+function collectCoin(player, coin) {
+  coin.destroy();
+  score += 10;
+  scoreText.setText("Coins: " + score);
+}
+
+function hitSnake() {
+  if (gameOver || player.body.touching.down === false) return;
+
+  lives--;
+  livesText.setText("Lives: " + lives);
+  player.setPosition(100, 350);
+  player.setVelocity(0, 0);
+
+  if (lives <= 0) {
+    gameOver = true;
+    this.add.text(270, 190, "GAME OVER!", {
+      fontSize: "40px", color: "#ff2222"
+    });
+    this.add.text(280, 240, "Refresh to play again", {
+      fontSize: "20px", color: "#ffffff"
+    });
+    player.setActive(false);
+    player.setVisible(false);
+  }
+}
+
+function update() {
+  if (gameOver) return;
+
+  const left = cursors.left.isDown || this.keys.A.isDown || leftDown;
+  const right = cursors.right.isDown || this.keys.D.isDown || rightDown;
+  const jump = Phaser.Input.Keyboard.JustDown(cursors.up) ||
+    Phaser.Input.Keyboard.JustDown(this.keys.W) ||
+    Phaser.Input.Keyboard.JustDown(this.keys.SPACE) ||
+    jumpDown;
+
+  player.setVelocityX(0);
+
+  if (left) player.setVelocityX(-190);
+  if (right) player.setVelocityX(190);
+
+  if (jump && player.body.blocked.down) {
+    player.setVelocityY(-430);
+  }
+
+  if (jumpDown) jumpDown = false;
+}
+</script>
+</body>
+</html>
