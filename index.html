@@ -160,6 +160,19 @@ function collectCoin(player, coin) {
   coin.destroy();
   score += 10;
   scoreText.setText("Coins: " + score);
+
+  if (coins.countActive() === 0) {
+    this.add.text(270, 190, "LEVEL COMPLETE!", {
+      fontSize: "35px",
+      color: "#ffff00",
+      fontStyle: "bold"
+    });
+
+    this.add.text(300, 240, "You collected all coins!", {
+      fontSize: "20px",
+      color: "#ffffff"
+    });
+  }
 }
 
 function hitSnake() {
